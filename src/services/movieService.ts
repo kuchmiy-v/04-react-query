@@ -1,32 +1,33 @@
 import axios from 'axios';
-import type { Movie } from '../types/movie';
+import type { MoviesResponse, TmdbSearchResponse } from '../types/movie';
 
-interface TMDBResponse {
-  page: number;
-  results: Movie[];
-  total_pages: number;
-  total_results: number;
-}
+const token = import.meta.env.VITE_TMDB_TOKEN;
 
-const TOKEN = import.meta.env.VITE_TMDB_TOKEN;
-
-// Створюємо екземпляр axios із базовою URL та авторизацією
 const tmdbApi = axios.create({
   baseURL: 'https://api.themoviedb.org/3',
   headers: {
-    Authorization: `Bearer ${TOKEN}`,
-    accept: 'application/json',
+    Authorization: `Bearer ${token}`,
   },
 });
 
-export const fetchMoviesByQuery = async (query: string): Promise<Movie[]> => {
-  const response = await tmdbApi.get<TMDBResponse>('/search/movie', {
+export async function fetchMoviesByQuery(
+  query: string,
+  page: number
+): Promise<MoviesResponse> {
+  const safePage = Math.max(1, page);
+
+  const response = await tmdbApi.get<TmdbSearchResponse>('/search/movie', {
     params: {
-      query,
-      include_adult: false,
-      language: 'en-US',
-      page: 1,
+      query: query.trim(),
+      page: safePage,
     },
   });
-  return response.data.results;
-};
+
+  const resolvedTotalPages =
+    response.data.total_page ?? response.data.total_pages ?? 0;
+
+  return {
+    results: response.data.results ?? [],
+    total_page: resolvedTotalPages,
+  };
+}

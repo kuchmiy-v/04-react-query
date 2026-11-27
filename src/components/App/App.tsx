@@ -1,75 +1,88 @@
 import { useState, useEffect } from 'react';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import toast, { Toaster } from 'react-hot-toast';
+import ReactPaginateModule from 'react-paginate';
+import type { ReactPaginateProps } from 'react-paginate';
+import type { ComponentType } from 'react';
 import SearchBar from '../SearchBar/SearchBar';
-import MovieList from '../MovieList/MovieList';
+import MovieGrid from '../MovieGrid/MovieGrid';
 import Loader from '../Loader/Loader';
 import ErrorMessage from '../ErrorMessage/ErrorMessage';
 import MovieModal from '../MovieModal/MovieModal';
 import { fetchMoviesByQuery } from '../../services/tmdb-api';
-import type { Movie } from '../../types/movie';
+import type { Movie, MoviesResponse } from '../../types/movie';
 import css from './App.module.css';
 
-export default function App() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [query, setQuery] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<boolean>(false);
+type ModuleWithDefault<T> = { default: T };
 
-  // Стан для модального вікна
+const ReactPaginate = (
+  ReactPaginateModule as unknown as ModuleWithDefault<
+    ComponentType<ReactPaginateProps>
+  >
+).default;
+
+export default function App() {
+  const [query, setQuery] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-  // Хендлер для передачі запиту з SearchBar
+  const { data, isLoading, isError, isSuccess } = useQuery<MoviesResponse>({
+    queryKey: ['movies', query, page],
+    queryFn: () => fetchMoviesByQuery(query, page),
+    enabled: query.trim().length > 0,
+    placeholderData: keepPreviousData,
+  });
+
+  useEffect(() => {
+    if (isSuccess && data && data.results.length === 0) {
+      toast.error('No movies found for your request.');
+    }
+  }, [isSuccess, data]);
+
   const handleSearch = (newQuery: string) => {
     setQuery(newQuery);
-    setMovies([]); // Очищаємо попередні результати
+    setPage(1);
   };
 
-  // Відкриття модалки
   const handleSelectMovie = (movie: Movie) => {
     setSelectedMovie(movie);
   };
 
-  // Закриття модалки
   const handleCloseModal = () => {
     setSelectedMovie(null);
   };
 
-  useEffect(() => {
-    // Якщо запит порожній — HTTP-запит не виконуємо
-    if (!query) return;
-
-    const getMovies = async () => {
-      try {
-        setLoading(true);
-        setError(false);
-        const data = await fetchMoviesByQuery(query);
-        setMovies(data);
-      } catch (err) {
-        console.error(err);
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    getMovies();
-  }, [query]);
+  const movies = data?.results ?? [];
+  const totalPages = data?.total_page ?? 0;
 
   return (
     <div className={css.app}>
+      <Toaster position="top-right" />
       <SearchBar onSubmit={handleSearch} />
 
-      {error && <ErrorMessage />}
+      {isError && <ErrorMessage />}
 
-      {movies.length > 0 && <MovieList movies={movies} onSelectMovie={handleSelectMovie} />}
+      {movies.length > 0 && (
+        <MovieGrid movies={movies} onSelect={handleSelectMovie} />
+      )}
 
-      {loading && <Loader />}
+      {isLoading && <Loader />}
 
-      {/* Модальне вікно */}
-      <MovieModal
-        isOpen={Boolean(selectedMovie)}
-        movie={selectedMovie}
-        onClose={handleCloseModal}
-      />
+      {totalPages > 1 && (
+        <ReactPaginate
+          pageCount={totalPages}
+          pageRangeDisplayed={5}
+          marginPagesDisplayed={1}
+          onPageChange={({ selected }) => setPage(selected + 1)}
+          forcePage={page - 1}
+          containerClassName={css.pagination}
+          activeClassName={css.active}
+          nextLabel="→"
+          previousLabel="←"
+        />
+      )}
+
+      <MovieModal movie={selectedMovie} onClose={handleCloseModal} />
     </div>
   );
 }
