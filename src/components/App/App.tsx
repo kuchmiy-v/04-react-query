@@ -9,8 +9,11 @@ import MovieGrid from '../MovieGrid/MovieGrid';
 import Loader from '../Loader/Loader';
 import ErrorMessage from '../ErrorMessage/ErrorMessage';
 import MovieModal from '../MovieModal/MovieModal';
-import { fetchMoviesByQuery } from '../../services/tmdb-api';
-import type { Movie, MoviesResponse } from '../../types/movie';
+import {
+  fetchMoviesByQuery,
+  type MoviesResponse,
+} from '../../services/movieService';
+import type { Movie } from '../../types/movie';
 import css from './App.module.css';
 
 type ModuleWithDefault<T> = { default: T };
@@ -53,7 +56,7 @@ export default function App() {
   };
 
   const movies = data?.results ?? [];
-  const totalPages = data?.total_page ?? 0;
+  const totalPages = data?.total_pages ?? 0;
 
   return (
     <div className={css.app}>

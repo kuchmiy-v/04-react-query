@@ -1,5 +1,10 @@
 import axios from 'axios';
-import type { MoviesResponse, TmdbSearchResponse } from '../types/movie';
+import type { Movie } from '../types/movie';
+
+export interface MoviesResponse {
+  results: Movie[];
+  total_pages: number;
+}
 
 const token = import.meta.env.VITE_TMDB_TOKEN;
 
@@ -14,20 +19,15 @@ export async function fetchMoviesByQuery(
   query: string,
   page: number
 ): Promise<MoviesResponse> {
-  const safePage = Math.max(1, page);
-
-  const response = await tmdbApi.get<TmdbSearchResponse>('/search/movie', {
+  const response = await tmdbApi.get<MoviesResponse>('/search/movie', {
     params: {
-      query: query.trim(),
-      page: safePage,
+      query,
+      page,
     },
   });
 
-  const resolvedTotalPages =
-    response.data.total_page ?? response.data.total_pages ?? 0;
-
   return {
     results: response.data.results ?? [],
-    total_page: resolvedTotalPages,
+    total_pages: response.data.total_pages ?? 0,
   };
 }
